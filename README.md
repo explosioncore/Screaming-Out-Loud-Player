@@ -19,3 +19,6 @@ A native Android music player with an electric-blue dark interface.
 5. Extract the artifact ZIP and install `app-debug.apk` on your Android device. Android may ask you to allow installs from your browser or file manager.
 
 The generated APK is a debug build for testing, not a signed Play Store release. Some internet stations use playlists, redirects or audio formats that may not work as a direct stream URL. Background playback and lock-screen controls are future enhancements.
+
+
+Automated debug APK builds run through GitHub Actions.
