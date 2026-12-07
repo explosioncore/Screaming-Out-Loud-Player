@@ -1,20 +1,21 @@
 # Screaming Out Loud - Player
 
-Early Android prototype for the electric-blue gothic music player.
+A native Android music player with an electric-blue dark interface.
 
-## Current prototype scope
-- Android app shell with electric-blue / dark styling
-- Select a local music folder using Android's folder picker
-- Basic playback controls using AndroidX Media3
-- Direct HTTP/HTTPS audio stream URL entry (initial Shoutcast/Icecast prototype)
+## Included
+- Choose a music folder with Android's system folder picker.
+- Recursively scan selected folders for MP3 files.
+- Read available MP3 title and artist metadata.
+- Play, pause, previous, next and seek controls.
+- Shuffle and repeat modes.
+- Animated electric-blue equalizer.
+- Add a direct HTTP or HTTPS audio stream URL for compatible Shoutcast, Icecast or podcast streams.
 
-## Important prototype limitations
-This is an early development build, not the promised feature-complete release.
-- Folder scanning currently checks files directly inside the selected folder; nested folders and richer library browsing are not implemented.
-- Some radio stations use playlists, redirects, unusual codecs, or metadata formats that need additional handling.
-- Background playback service, notification/lock-screen controls, favorites, station persistence, podcast support, visual equalizer, and polished graphics are not yet implemented.
-- Test only with streams you are authorized to access.
+## Build an APK from a tablet
+1. Open the **Actions** tab in this repository.
+2. Select **Build Android APK**.
+3. Tap **Run workflow** and confirm.
+4. When the run completes, open it and download the `screaming-out-loud-debug-apk` artifact.
+5. Extract the artifact ZIP and install `app-debug.apk` on your Android device. Android may ask you to allow installs from your browser or file manager.
 
-## Build APK
-GitHub Actions builds a debug APK on pushes to `main` or when manually started.
-The artifact is named `Screaming-Out-Loud-Player-debug`.
+The generated APK is a debug build for testing, not a signed Play Store release. Some internet stations use playlists, redirects or audio formats that may not work as a direct stream URL. Background playback and lock-screen controls are future enhancements.
