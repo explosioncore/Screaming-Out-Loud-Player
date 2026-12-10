@@ -1,24 +1,29 @@
 # Screaming Out Loud - Player
 
-A native Android music player with an electric-blue dark interface.
+## Visual theme
 
-## Included
-- Choose a music folder with Android's system folder picker.
-- Recursively scan selected folders for MP3 files.
-- Read available MP3 title and artist metadata.
-- Play, pause, previous, next and seek controls.
-- Shuffle and repeat modes.
-- Animated electric-blue equalizer.
-- Add a direct HTTP or HTTPS audio stream URL for compatible Shoutcast, Icecast or podcast streams.
+The player uses baby blue (`#B7E4F7`) for buttons and the stream URL field, with deep navy (`#061322`) text on those controls and light text on dark surfaces. The launcher icon uses the supplied Screaming Out Loud artwork. Android 8.0 and newer use an adaptive icon with a dark navy background; older launchers use the exact square PNG.
 
-## Build an APK from a tablet
-1. Open the **Actions** tab in this repository.
-2. Select **Build Android APK**.
-3. Tap **Run workflow** and confirm.
-4. When the run completes, open it and download the `screaming-out-loud-debug-apk` artifact.
-5. Extract the artifact ZIP and install `app-debug.apk` on your Android device. Android may ask you to allow installs from your browser or file manager.
+An early Android audio player prototype with a dark electric-blue interface.
 
-The generated APK is a debug build for testing, not a signed Play Store release. Some internet stations use playlists, redirects or audio formats that may not work as a direct stream URL. Background playback and lock-screen controls are future enhancements.
+## Included in this build
 
+- Choose a local music folder with Android's folder picker.
+- Play audio files found directly inside that folder.
+- Previous, play/pause, and next controls.
+- Enter an HTTP or HTTPS Shoutcast/Icecast stream URL.
+- Five-band system equalizer when the device provides an Android audio effect.
+- Media session service for background playback and Android lock-screen media controls.
 
-Automated debug APK builds run through GitHub Actions.
+## Current limitations
+
+- Folder scanning is limited to files directly inside the selected folder; it does not scan subfolders or build a saved library.
+- Radio stations using playlists, redirects, or unusual formats may need additional handling.
+- Equalizer availability and band count depend on the Android device.
+- This remains a prototype with simple styling; station favorites and podcast support are not included.
+
+## Build a debug APK
+
+The GitHub Actions workflow at `.github/workflows/android-build.yml` builds a debug APK on pushes to `main` or when manually started. It installs the Android 35 build platform and Gradle on the cloud runner. The artifact is named `Screaming-Out-Loud-Player-debug`.
+
+The APK is unsigned for store release and is intended for direct testing on an Android device.
