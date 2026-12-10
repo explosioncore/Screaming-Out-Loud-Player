@@ -64,8 +64,6 @@ class MainActivity : Activity() {
                         if (isPlaying) status.text = "Playing • ${controller?.currentMediaItem?.mediaMetadata?.title ?: "Audio"}"
                     }
                 })
-                val activeSession = controller?.audioSessionId ?: 0
-                if (activeSession > 0) attachEqualizer(activeSession)
             } catch (_: Exception) {
                 status.text = "Player could not start. Please reopen the app."
             }
