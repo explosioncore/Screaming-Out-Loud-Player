@@ -2,23 +2,19 @@ package com.explicitlydeleted.screamingoutloud
 
 import android.app.Activity
 import android.content.ComponentName
-import android.content.res.ColorStateList
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
-import android.media.audiofx.Equalizer
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.SeekBar
-import android.widget.TextView
-import android.widget.Toast
+import android.widget.*
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -30,20 +26,29 @@ import java.util.concurrent.Executor
 class MainActivity : Activity() {
     private var controller: MediaController? = null
     private var controllerFuture: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
-    private var equalizer: Equalizer? = null
+    private var equalizer: android.media.audiofx.Equalizer? = null
     private lateinit var status: TextView
     private lateinit var streamUrl: EditText
+    private lateinit var trackList: TextView
     private lateinit var equalizerPanel: LinearLayout
+    private var shuffle = false
+    private var repeat = false
     private val folderRequest = 4102
-    private val babyBlue = Color.rgb(183, 228, 247)
-    private val deepNavy = Color.rgb(6, 19, 34)
-    private val lightText = Color.rgb(232, 248, 255)
-    private val inputHint = Color.rgb(35, 61, 78)
+    private val bg = Color.rgb(10, 15, 9)
+    private val panel = Color.rgb(24, 35, 21)
+    private val panelStroke = Color.rgb(66, 88, 53)
+    private val lime = Color.rgb(183, 247, 38)
+    private val cream = Color.rgb(240, 246, 218)
+    private val muted = Color.rgb(178, 190, 161)
+    private val purple = Color.rgb(86, 34, 124)
+    private val purpleLight = Color.rgb(190, 134, 255)
+    private val navy = Color.rgb(25, 13, 43)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(5, 10, 20)
-        window.navigationBarColor = Color.rgb(5, 10, 20)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        window.decorView.systemUiVisibility = 0
         buildInterface()
         val token = SessionToken(this, ComponentName(this, PlayerService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
@@ -52,192 +57,210 @@ class MainActivity : Activity() {
             try {
                 controller = future.get()
                 controller?.addListener(object : Player.Listener {
-                    override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                        attachEqualizer(audioSessionId)
-                    }
-
+                    override fun onAudioSessionIdChanged(audioSessionId: Int) = attachEqualizer(audioSessionId)
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                        status.text = mediaItem?.mediaMetadata?.title?.toString() ?: "Ready to play"
+                        status.text = mediaItem?.mediaMetadata?.title?.toString() ?: "Nothing playing yet"
                     }
-
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
-                        if (isPlaying) status.text = "Playing • ${controller?.currentMediaItem?.mediaMetadata?.title ?: "Audio"}"
+                        if (isPlaying) status.text = controller?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "Playing"
                     }
                 })
-            } catch (_: Exception) {
-                status.text = "Player could not start. Please reopen the app."
-            }
+                status.text = "Nothing playing yet"
+            } catch (_: Exception) { status.text = "Player unavailable — close and reopen the app" }
         }, Executor { it.run() })
     }
 
     private fun buildInterface() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(22, 24, 22, 24)
-            setBackgroundColor(Color.rgb(7, 11, 19))
+            setPadding(dp(22), dp(26), dp(22), dp(24))
+            setBackgroundColor(bg)
         }
-        page.addView(text("SCREAMING OUT LOUD", 25f, babyBlue, true))
-        page.addView(text("PLAYER  •  ELECTRIC-BLUE EDITION", 12f, Color.LTGRAY))
-        page.addView(text("LOCAL MUSIC  +  INTERNET RADIO", 14f, lightText, true))
+        page.addView(text("SCREAMING OUT LOUD", 28f, lime, true), full())
+        page.addView(text("PLAYER  •  ELECTRIC LIME EDITION", 16f, lime, true), full())
+        page.addView(waveform(), LinearLayout.LayoutParams(dp(300), dp(70)).apply { topMargin = dp(18); bottomMargin = dp(6) })
 
-        page.addView(playerButton("SELECT MUSIC FOLDER") {
-            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), folderRequest)
-        }, matchWidth())
+        val art = ImageView(this).apply {
+            setImageResource(R.drawable.track_art)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(panel, dp(24), panelStroke, dp(2))
+            clipToOutline = true
+            contentDescription = "Screaming Out Loud band artwork"
+        }
+        val artFrame = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(22), dp(12), dp(22))
+            background = rounded(panel, dp(34), panelStroke, dp(2))
+            addView(art, LinearLayout.LayoutParams(dp(270), dp(270)))
+        }
+        page.addView(artFrame, full().apply { bottomMargin = dp(22) })
 
-        streamUrl = EditText(this).apply {
-            hint = "Paste a Shoutcast / Icecast stream URL"
-            setHintTextColor(inputHint)
-            setTextColor(deepNavy)
-            setSingleLine(true)
-            background = GradientDrawable().apply {
-                setColor(babyBlue)
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), deepNavy)
-            }
+        status = text("Nothing playing yet", 28f, cream, true)
+        page.addView(status, full())
+        page.addView(text("Choose a folder or add a stream", 18f, muted), full())
+        page.addView(text("READY", 16f, lime, true).apply { setPadding(0, dp(12), 0, dp(8)) }, full())
+        val seek = SeekBar(this).apply {
+            max = 1000
+            progress = 0
+            progressTintList = ColorStateList.valueOf(panelStroke)
+            thumbTintList = ColorStateList.valueOf(lime)
+            isEnabled = false
+            contentDescription = "Playback position"
+        }
+        page.addView(seek, full())
+        page.addView(text("0:00 / 0:00", 15f, muted).apply { setPadding(0, dp(2), 0, dp(12)) }, full())
+
+        val primary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        primary.addView(glossButton("PREV") { controller?.seekToPreviousMediaItem() }, weight(1f, 0, dp(8)))
+        primary.addView(glossButton("PLAY") { controller?.let { if (it.isPlaying) it.pause() else it.play() } , featured = true }, weight(1.2f, 0, dp(8)))
+        primary.addView(glossButton("NEXT") { controller?.seekToNextMediaItem() }, weight(1f, 0))
+        page.addView(primary, full().apply { topMargin = dp(14) })
+        val secondary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val shuffleButton = glossButton("SHUFFLE") { shuffle = !shuffle; controller?.shuffleModeEnabled = shuffle; it.text = "SHUFFLE" + if (shuffle) "  ✓" else "" }
+        val repeatButton = glossButton("REPEAT") { repeat = !repeat; controller?.repeatMode = if (repeat) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF; it.text = "REPEAT" + if (repeat) "  ✓" else "" }
+        secondary.addView(shuffleButton, weight(1f, 0, dp(8))); secondary.addView(repeatButton, weight(1f, 0))
+        page.addView(secondary, full().apply { topMargin = dp(8); bottomMargin = dp(30) })
+
+        page.addView(section("YOUR MUSIC"), full())
+        page.addView(glossButton("CHOOSE MUSIC FOLDER") { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), folderRequest) }, full().apply { topMargin = dp(8) })
+        page.addView(text("Select a folder. MP3 files in its subfolders are included.", 14f, muted).apply { gravity = Gravity.START }, full())
+        trackList = text("No tracks loaded yet.", 15f, muted).apply {
+            gravity = Gravity.START
             setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(panel, dp(28), panelStroke, dp(1))
         }
-        page.addView(streamUrl, matchWidth())
-        page.addView(playerButton("PLAY STREAM URL") {
+        page.addView(trackList, full().apply { topMargin = dp(8); bottomMargin = dp(24) })
+        page.addView(section("INTERNET RADIO / PODCAST"), full())
+        streamUrl = EditText(this).apply {
+            hint = "Direct Shoutcast / Icecast / audio URL"
+            setHintTextColor(muted)
+            setTextColor(cream)
+            textSize = 16f
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            background = rounded(panel, dp(26), panelStroke, dp(1))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        page.addView(streamUrl, full().apply { topMargin = dp(8) })
+        page.addView(glossButton("ADD STREAM") {
             val raw = streamUrl.text.toString().trim()
-            if (raw.startsWith("https://") || raw.startsWith("http://")) {
-                playItems(listOf(MediaItem.Builder().setUri(Uri.parse(raw)).build()), "Internet radio stream")
-            } else Toast.makeText(this, "Enter a valid http or https stream URL", Toast.LENGTH_LONG).show()
-        }, matchWidth())
-
-        page.addView(text("NOW PLAYING", 12f, babyBlue, true))
-        status = text("Connecting to player…", 16f, lightText)
-        page.addView(status, matchWidth())
-
-        val controls = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
-        controls.addView(playerButton("PREVIOUS") { controller?.seekToPreviousMediaItem() })
-        controls.addView(playerButton("PLAY / PAUSE") {
-            controller?.let { if (it.isPlaying) it.pause() else it.play() }
-        })
-        controls.addView(playerButton("NEXT") { controller?.seekToNextMediaItem() })
-        page.addView(controls, matchWidth())
-
-        page.addView(text("5-BAND EQUALIZER", 14f, babyBlue, true))
-        equalizerPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        equalizerPanel.addView(text("Equalizer becomes available when playback starts.", 12f, Color.LTGRAY))
-        page.addView(equalizerPanel, matchWidth())
-        page.addView(text("Playback continues in the background. Use your device’s lock-screen media controls.", 11f, Color.LTGRAY))
-
-        val scroll = android.widget.ScrollView(this).apply {
-            setBackgroundColor(Color.rgb(7, 11, 19))
-            isFillViewport = true
-            addView(page)
-        }
+            if (raw.startsWith("https://") || raw.startsWith("http://")) playItems(listOf(MediaItem.Builder().setUri(Uri.parse(raw)).build()), "Internet stream")
+            else Toast.makeText(this, "Enter a valid http or https stream URL", Toast.LENGTH_LONG).show()
+        }, full())
+        page.addView(section("5-BAND EQUALIZER"), full().apply { topMargin = dp(26) })
+        equalizerPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; addView(text("Equalizer becomes available when playback starts.", 14f, muted)) }
+        page.addView(equalizerPanel, full())
+        page.addView(text("MP3 LIBRARY  •  DIRECT STREAM URLS", 14f, muted).apply { setPadding(0, dp(20), 0, dp(6)) }, full())
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(page) }
         setContentView(scroll)
     }
 
-    private fun attachEqualizer(audioSessionId: Int) {
-        equalizer?.release()
-        equalizer = null
-        if (audioSessionId <= 0) return
-        try {
-            val effect = Equalizer(0, audioSessionId).apply { enabled = true }
-            equalizer = effect
-            equalizerPanel.removeAllViews()
-            val range = effect.bandLevelRange
-            val minLevel = range[0].toInt()
-            val maxLevel = range[1].toInt()
-            for (band in 0 until effect.numberOfBands.toInt()) {
-                val centerHz = effect.getCenterFreq(band.toShort()).toInt() / 1000
-                val label = if (centerHz >= 1000) "${centerHz / 1000.0} kHz" else "$centerHz Hz"
-                val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-                row.addView(text(label, 12f, lightText), LinearLayout.LayoutParams(80, ViewGroup.LayoutParams.WRAP_CONTENT))
-                val slider = SeekBar(this).apply {
-                    max = maxLevel - minLevel
-                    progress = effect.getBandLevel(band.toShort()).toInt() - minLevel
-                    contentDescription = "Equalizer $label"
-                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                        override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                            if (fromUser) try { effect.setBandLevel(band.toShort(), (progress + minLevel).toShort()) } catch (_: Exception) { }
-                        }
-                        override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
-                        override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
-                    })
-                }
-                row.addView(slider, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                equalizerPanel.addView(row, matchWidth())
-            }
-        } catch (_: Exception) {
-            equalizerPanel.removeAllViews()
-            equalizerPanel.addView(text("The device does not provide an audio equalizer.", 12f, Color.LTGRAY))
-        }
+    private fun waveform(): View = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val heights = intArrayOf(60,68,48,34,18,28,48,66,70,50,26,38,62,70,68,50,30,20,42,66,70,68,50,30,18,26,44,64,68,48)
+        heights.forEach { h -> addView(View(this@MainActivity).apply { background = rounded(lime, dp(8)) }, LinearLayout.LayoutParams(dp(8), dp(h)).apply { marginEnd = dp(4) }) }
     }
 
-    private fun text(value: String, size: Float, color: Int, bold: Boolean = false): TextView = TextView(this).apply {
-        text = value
-        textSize = size
-        setTextColor(color)
-        if (bold) setTypeface(null, Typeface.BOLD)
-        gravity = Gravity.CENTER
-        setPadding(4, 8, 4, 8)
+    private fun section(label: String) = TextView(this).apply { text = label; textSize = 20f; setTextColor(lime); setTypeface(null, Typeface.BOLD); gravity = Gravity.START; setPadding(0, dp(6), 0, dp(8)) }
+    private fun text(value: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply { text = value; textSize = size; setTextColor(color); if (bold) setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER; setPadding(dp(3), dp(5), dp(3), dp(5)) }
+
+    private fun glossButton(label: String, featured: Boolean = false, action: (Button) -> Unit): Button = Button(this).apply {
+        text = label; textSize = 15f; isAllCaps = false; setTypeface(null, Typeface.BOLD)
+        setTextColor(if (featured) navy else cream)
+        background = glossy(featured)
+        stateListAnimator = null
+        minHeight = dp(60)
+        setPadding(dp(10), dp(10), dp(10), dp(10))
+        contentDescription = label
+        setOnClickListener { action(this) }
     }
 
-    private fun playerButton(label: String, onClick: () -> Unit) = Button(this).apply {
-        text = label
-        setTextColor(deepNavy)
-        backgroundTintList = ColorStateList.valueOf(babyBlue)
-        setOnClickListener { onClick() }
+    private fun glossy(featured: Boolean): StateListDrawable {
+        val normal = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            if (featured) intArrayOf(Color.rgb(224, 193, 255), purpleLight, Color.rgb(143, 80, 213)) else intArrayOf(Color.rgb(134, 70, 179), purple, Color.rgb(55, 22, 86)))
+            .apply { cornerRadius = dp(28).toFloat(); setStroke(dp(2), if (featured) Color.rgb(223, 196, 255) else Color.rgb(161, 98, 207)) }
+        val pressed = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(purpleLight, purple, Color.rgb(45, 18, 67)))
+            .apply { cornerRadius = dp(28).toFloat(); setStroke(dp(2), lime) }
+        return StateListDrawable().apply { addState(intArrayOf(android.R.attr.state_pressed), pressed); addState(intArrayOf(), normal) }
     }
 
+    private fun rounded(color: Int, radius: Int, stroke: Int? = null, strokeWidth: Int = 0) = GradientDrawable().apply {
+        setColor(color); cornerRadius = radius.toFloat(); if (stroke != null) setStroke(strokeWidth, stroke)
+    }
+    private fun full() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    private fun weight(w: Float, marginStart: Int = 0, marginEnd: Int = 0) = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, w).apply { this.marginStart = marginStart; this.marginEnd = marginEnd }
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private fun matchWidth() = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-    ).apply { bottomMargin = 8 }
+    private fun attachEqualizer(audioSessionId: Int) {
+        equalizer?.release(); equalizer = null
+        if (audioSessionId <= 0) return
+        try {
+            val effect = android.media.audiofx.Equalizer(0, audioSessionId).apply { enabled = true }
+            equalizer = effect; equalizerPanel.removeAllViews()
+            val range = effect.bandLevelRange; val min = range[0].toInt(); val max = range[1].toInt()
+            for (band in 0 until effect.numberOfBands.toInt()) {
+                val hz = effect.getCenterFreq(band.toShort()).toInt() / 1000
+                val label = if (hz >= 1000) "${hz / 1000.0} kHz" else "$hz Hz"
+                val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+                row.addView(text(label, 13f, cream), LinearLayout.LayoutParams(dp(78), ViewGroup.LayoutParams.WRAP_CONTENT))
+                row.addView(SeekBar(this).apply {
+                    max = max - min; progress = effect.getBandLevel(band.toShort()).toInt() - min
+                    progressTintList = ColorStateList.valueOf(lime); thumbTintList = ColorStateList.valueOf(lime)
+                    setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) try { effect.setBandLevel(band.toShort(), (value + min).toShort()) } catch (_: Exception) { } }
+                        override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+                        override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+                    })
+                }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                equalizerPanel.addView(row, full())
+            }
+        } catch (_: Exception) { equalizerPanel.addView(text("Equalizer unavailable on this device.", 14f, muted)) }
+    }
 
-    @Deprecated("Deprecated Android folder-picker callback retained for broad compatibility")
+    @Deprecated("Folder picker callback retained for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode != folderRequest || resultCode != RESULT_OK) return
         val tree = data?.data ?: return
-        try {
-            contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } catch (_: SecurityException) { }
-        val docId = DocumentsContract.getTreeDocumentId(tree)
-        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
-        val audioItems = mutableListOf<MediaItem>()
-        contentResolver.query(childrenUri, null, null, null, null)?.use { cursor ->
-            val idCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-            val mimeCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
-            val nameCol = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
-            while (cursor.moveToNext()) {
-                val mime = if (mimeCol >= 0) cursor.getString(mimeCol) else null
-                if (mime?.startsWith("audio/") == true && idCol >= 0) {
-                    val childId = cursor.getString(idCol)
-                    val childUri = DocumentsContract.buildDocumentUriUsingTree(tree, childId)
-                    val title = if (nameCol >= 0) cursor.getString(nameCol) else null
-                    val metadata = androidx.media3.common.MediaMetadata.Builder().setTitle(title).build()
-                    audioItems.add(MediaItem.Builder().setUri(childUri).setMediaMetadata(metadata).build())
+        try { contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: SecurityException) { }
+        val items = mutableListOf<MediaItem>()
+        fun scan(parentId: String) {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+            contentResolver.query(children, null, null, null, null)?.use { c ->
+                val idCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                val mimeCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                val nameCol = c.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                while (c.moveToNext()) {
+                    val id = if (idCol >= 0) c.getString(idCol) else continue
+                    val mime = if (mimeCol >= 0) c.getString(mimeCol) else ""
+                    val name = if (nameCol >= 0) c.getString(nameCol) else "Audio"
+                    if (mime.startsWith("audio/") || name.endsWith(".mp3", true)) {
+                        val uri = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                        items.add(MediaItem.Builder().setUri(uri).setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(name).build()).build())
+                    } else if (mime == DocumentsContract.Document.MIME_TYPE_DIR) scan(id)
                 }
             }
         }
-        if (audioItems.isNotEmpty()) playItems(audioItems, "${audioItems.size} audio file(s) loaded")
-        else Toast.makeText(this, "No audio files found directly in that folder. Choose a folder containing audio files.", Toast.LENGTH_LONG).show()
+        try {
+            scan(DocumentsContract.getTreeDocumentId(tree))
+            if (items.isNotEmpty()) {
+                trackList.text = items.joinToString("\n") { it.mediaMetadata.title?.toString() ?: "Audio track" }
+                playItems(items, "${items.size} track(s) ready")
+            } else Toast.makeText(this, "No audio files found in the selected folder.", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) { Toast.makeText(this, "Could not read this folder. Please try another music folder.", Toast.LENGTH_LONG).show() }
     }
 
     private fun playItems(items: List<MediaItem>, label: String) {
         val player = controller
-        if (player == null) {
-            Toast.makeText(this, "Player is still starting. Try again in a moment.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        player.setMediaItems(items)
-        player.prepare()
-        player.play()
-        status.text = label
+        if (player == null) { Toast.makeText(this, "Player is still starting. Try again shortly.", Toast.LENGTH_SHORT).show(); return }
+        player.setMediaItems(items); player.prepare(); player.play(); status.text = label
     }
 
     override fun onDestroy() {
-        equalizer?.release()
-        equalizer = null
-        controllerFuture?.let { MediaController.releaseFuture(it) }
-        controllerFuture = null
-        controller = null
+        equalizer?.release(); equalizer = null
+        controllerFuture?.let { MediaController.releaseFuture(it) }; controllerFuture = null; controller = null
         super.onDestroy()
     }
 }
+

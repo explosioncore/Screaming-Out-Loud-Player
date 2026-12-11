@@ -1,7 +1,8 @@
 <resources>
-    <color name="baby_blue">#B7E4F7</color>
-    <color name="deep_navy">#061322</color>
-    <color name="light_text">#E8F8FF</color>
-    <color name="input_hint">#233D4E</color>
-    <color name="launcher_background">#050816</color>
+    <color name="electric_lime">#B7F726</color>
+    <color name="deep_olive">#0A0F09</color>
+    <color name="light_text">#F0F6DA</color>
+    <color name="purple_gloss">#56227C</color>
+    <color name="launcher_background">#0A0F09</color>
 </resources>
+

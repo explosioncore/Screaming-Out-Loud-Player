@@ -1,12 +1,10 @@
 <resources>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:colorAccent">@color/baby_blue</item>
-        <item name="android:colorButtonNormal">@color/baby_blue</item>
-        <item name="android:buttonStyle">@style/PlayerButton</item>
-    </style>
-
-    <style name="PlayerButton" parent="android:style/Widget.Material.Button">
-        <item name="android:backgroundTint">@color/baby_blue</item>
-        <item name="android:textColor">@color/deep_navy</item>
+        <item name="android:colorAccent">@color/electric_lime</item>
+        <item name="android:colorButtonNormal">@color/purple_gloss</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">@color/deep_olive</item>
+        <item name="android:navigationBarColor">@color/deep_olive</item>
     </style>
 </resources>
+
