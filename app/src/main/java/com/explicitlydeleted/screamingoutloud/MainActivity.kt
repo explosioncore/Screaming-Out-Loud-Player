@@ -112,7 +112,7 @@ class MainActivity : Activity() {
 
         val primary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         primary.addView(glossButton("PREV") { controller?.seekToPreviousMediaItem() }, weight(1f, 0, dp(8)))
-        primary.addView(glossButton("PLAY") { controller?.let { if (it.isPlaying) it.pause() else it.play() } , featured = true }, weight(1.2f, 0, dp(8)))
+        primary.addView(glossButton("PLAY", featured = true) { controller?.let { if (it.isPlaying) it.pause() else it.play() } }, weight(1.2f, 0, dp(8)))
         primary.addView(glossButton("NEXT") { controller?.seekToNextMediaItem() }, weight(1f, 0))
         page.addView(primary, full().apply { topMargin = dp(14) })
         val secondary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
@@ -198,17 +198,17 @@ class MainActivity : Activity() {
         try {
             val effect = android.media.audiofx.Equalizer(0, audioSessionId).apply { enabled = true }
             equalizer = effect; equalizerPanel.removeAllViews()
-            val range = effect.bandLevelRange; val min = range[0].toInt(); val max = range[1].toInt()
+            val range = effect.bandLevelRange; val minLevel = range[0].toInt(); val maxLevel = range[1].toInt()
             for (band in 0 until effect.numberOfBands.toInt()) {
                 val hz = effect.getCenterFreq(band.toShort()).toInt() / 1000
                 val label = if (hz >= 1000) "${hz / 1000.0} kHz" else "$hz Hz"
                 val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
                 row.addView(text(label, 13f, cream), LinearLayout.LayoutParams(dp(78), ViewGroup.LayoutParams.WRAP_CONTENT))
                 row.addView(SeekBar(this).apply {
-                    max = max - min; progress = effect.getBandLevel(band.toShort()).toInt() - min
+                    max = maxLevel - minLevel; progress = effect.getBandLevel(band.toShort()).toInt() - minLevel
                     progressTintList = ColorStateList.valueOf(lime); thumbTintList = ColorStateList.valueOf(lime)
                     setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                        override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) try { effect.setBandLevel(band.toShort(), (value + min).toShort()) } catch (_: Exception) { } }
+                        override fun onProgressChanged(bar: SeekBar?, value: Int, fromUser: Boolean) { if (fromUser) try { effect.setBandLevel(band.toShort(), (value + minLevel).toShort()) } catch (_: Exception) { } }
                         override fun onStartTrackingTouch(bar: SeekBar?) = Unit
                         override fun onStopTrackingTouch(bar: SeekBar?) = Unit
                     })
