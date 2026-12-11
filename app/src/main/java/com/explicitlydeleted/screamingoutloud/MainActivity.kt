@@ -7,9 +7,12 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.DocumentsContract
 import android.view.Gravity
 import android.view.View
@@ -31,6 +34,23 @@ class MainActivity : Activity() {
     private lateinit var streamUrl: EditText
     private lateinit var trackList: TextView
     private lateinit var equalizerPanel: LinearLayout
+    private lateinit var position: SeekBar
+    private lateinit var timeLabel: TextView
+    private var draggingPosition = false
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val progressTick = object : Runnable {
+        override fun run() {
+            val player = controller
+            if (::position.isInitialized && player != null && !draggingPosition) {
+                val duration = player.duration
+                if (duration > 0 && duration != androidx.media3.common.C.TIME_UNSET) {
+                    position.progress = ((player.currentPosition.coerceAtLeast(0) * position.max) / duration).toInt().coerceIn(0, position.max)
+                    timeLabel.text = "${formatTime(player.currentPosition)} / ${formatTime(duration)}"
+                }
+            }
+            uiHandler.postDelayed(this, 500)
+        }
+    }
     private var shuffle = false
     private var repeat = false
     private val folderRequest = 4102
@@ -63,9 +83,12 @@ class MainActivity : Activity() {
                     }
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         if (isPlaying) status.text = controller?.currentMediaItem?.mediaMetadata?.title?.toString() ?: "Playing"
+                        updatePosition()
                     }
+                    override fun onPlaybackStateChanged(playbackState: Int) = updatePosition()
                 })
                 status.text = "Nothing playing yet"
+                updatePosition()
             } catch (_: Exception) { status.text = "Player unavailable — close and reopen the app" }
         }, Executor { it.run() })
     }
@@ -99,16 +122,27 @@ class MainActivity : Activity() {
         page.addView(status, full())
         page.addView(text("Choose a folder or add a stream", 18f, muted), full())
         page.addView(text("READY", 16f, lime, true).apply { setPadding(0, dp(12), 0, dp(8)) }, full())
-        val seek = SeekBar(this).apply {
+        position = SeekBar(this).apply {
             max = 1000
             progress = 0
             progressTintList = ColorStateList.valueOf(panelStroke)
             thumbTintList = ColorStateList.valueOf(lime)
-            isEnabled = false
             contentDescription = "Playback position"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) { if (fromUser) draggingPosition = true }
+                override fun onStartTrackingTouch(bar: SeekBar?) { draggingPosition = true }
+                override fun onStopTrackingTouch(bar: SeekBar?) {
+                    controller?.let { player ->
+                        val duration = player.duration
+                        if (duration > 0 && duration != androidx.media3.common.C.TIME_UNSET) player.seekTo(duration * position.progress / position.max)
+                    }
+                    draggingPosition = false
+                }
+            })
         }
-        page.addView(seek, full())
-        page.addView(text("0:00 / 0:00", 15f, muted).apply { setPadding(0, dp(2), 0, dp(12)) }, full())
+        page.addView(position, full())
+        timeLabel = text("0:00 / 0:00", 15f, muted).apply { setPadding(0, dp(2), 0, dp(12)) }
+        page.addView(timeLabel, full())
 
         val primary = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         primary.addView(glossButton("PREV") { controller?.seekToPreviousMediaItem() }, weight(1f, 0, dp(8)))
@@ -177,12 +211,31 @@ class MainActivity : Activity() {
     }
 
     private fun glossy(featured: Boolean): StateListDrawable {
-        val normal = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            if (featured) intArrayOf(Color.rgb(224, 193, 255), purpleLight, Color.rgb(143, 80, 213)) else intArrayOf(Color.rgb(134, 70, 179), purple, Color.rgb(55, 22, 86)))
-            .apply { cornerRadius = dp(28).toFloat(); setStroke(dp(2), if (featured) Color.rgb(223, 196, 255) else Color.rgb(161, 98, 207)) }
-        val pressed = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(purpleLight, purple, Color.rgb(45, 18, 67)))
-            .apply { cornerRadius = dp(28).toFloat(); setStroke(dp(2), lime) }
+        fun layered(colors: IntArray, border: Int): LayerDrawable {
+            val base = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors)
+                .apply { cornerRadius = dp(28).toFloat(); setStroke(dp(2), border) }
+            val shine = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(82, 255, 255, 255), Color.argb(38, 255, 255, 255), Color.TRANSPARENT, Color.TRANSPARENT))
+                .apply { cornerRadius = dp(26).toFloat() }
+            return LayerDrawable(arrayOf(base, shine)).apply {
+                setLayerInset(1, dp(3), dp(3), dp(3), dp(3))
+            }
+        }
+        val normalColors = if (featured) intArrayOf(Color.rgb(224, 193, 255), purpleLight, Color.rgb(143, 80, 213))
+            else intArrayOf(Color.rgb(134, 70, 179), purple, Color.rgb(55, 22, 86))
+        val normal = layered(normalColors, if (featured) Color.rgb(223, 196, 255) else Color.rgb(161, 98, 207))
+        val pressed = layered(intArrayOf(purpleLight, purple, Color.rgb(45, 18, 67)), lime)
         return StateListDrawable().apply { addState(intArrayOf(android.R.attr.state_pressed), pressed); addState(intArrayOf(), normal) }
+    }
+
+    private fun formatTime(ms: Long): String {
+        val total = (ms / 1000).coerceAtLeast(0)
+        return "${total / 60}:${(total % 60).toString().padStart(2, '0')}"
+    }
+
+    private fun updatePosition() {
+        uiHandler.removeCallbacks(progressTick)
+        uiHandler.post(progressTick)
     }
 
     private fun rounded(color: Int, radius: Int, stroke: Int? = null, strokeWidth: Int = 0) = GradientDrawable().apply {
@@ -258,6 +311,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        uiHandler.removeCallbacks(progressTick)
         equalizer?.release(); equalizer = null
         controllerFuture?.let { MediaController.releaseFuture(it) }; controllerFuture = null; controller = null
         super.onDestroy()
