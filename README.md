@@ -1,29 +1,17 @@
 # Screaming Out Loud - Player
 
-## Visual theme
+Electric-lime and gothic-purple Android music player inspired by the supplied preview. The interface uses a dark olive background, lime headings, violet glossy buttons, and the band artwork cropped from the reference image. The launcher icon retains the separately approved Screaming Out Loud logo.
 
-The player uses baby blue (`#B7E4F7`) for buttons and the stream URL field, with deep navy (`#061322`) text on those controls and light text on dark surfaces. The launcher icon uses the supplied Screaming Out Loud artwork. Android 8.0 and newer use an adaptive icon with a dark navy background; older launchers use the exact square PNG.
+## Included
 
-An early Android audio player prototype with a dark electric-blue interface.
+- Choose a music folder. MP3/audio tracks in nested folders are included in the queue.
+- Previous, play/pause, next, shuffle, repeat, and seek controls.
+- Play an HTTP or HTTPS radio/podcast audio URL.
+- Five-band device equalizer when Android exposes an audio effect.
+- Background media session and lock-screen playback controls.
 
-## Included in this build
+## Build
 
-- Choose a local music folder with Android's folder picker.
-- Play audio files found directly inside that folder.
-- Previous, play/pause, and next controls.
-- Enter an HTTP or HTTPS Shoutcast/Icecast stream URL.
-- Five-band system equalizer when the device provides an Android audio effect.
-- Media session service for background playback and Android lock-screen media controls.
+The debug APK is built by the Android GitHub Actions workflow at `.github/workflows/android-build.yml`. To build locally, install JDK 17 and Android SDK platform 35, then run `gradlew.bat assembleDebug` on Windows or `./gradlew assembleDebug` on Linux/macOS. The APK output is `app/build/outputs/apk/debug/app-debug.apk`.
 
-## Current limitations
-
-- Folder scanning is limited to files directly inside the selected folder; it does not scan subfolders or build a saved library.
-- Radio stations using playlists, redirects, or unusual formats may need additional handling.
-- Equalizer availability and band count depend on the Android device.
-- This remains a prototype with simple styling; station favorites and podcast support are not included.
-
-## Build a debug APK
-
-The GitHub Actions workflow at `.github/workflows/android-build.yml` builds a debug APK on pushes to `main` or when manually started. It installs the Android 35 build platform and Gradle on the cloud runner. The artifact is named `Screaming-Out-Loud-Player-debug`.
-
-The APK is unsigned for store release and is intended for direct testing on an Android device.
+The debug APK uses the standard Android debug certificate for direct installation and testing. It is not a Play Store release build.
